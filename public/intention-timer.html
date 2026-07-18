@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tomato Patch — Intention Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Nunito:wght@500;700;800&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --soil: #3d2b1f;
+  --soil-light: #5a3f2f;
+  --wood: #8b5a2b;
+  --wood-dark: #6b4423;
+  --paper: #fff8e7;
+  --paper-shadow: #e6d5b8;
+  --leaf: #4a7c59;
+  --leaf-dark: #365e42;
+  --tomato-green: #9ebd3e;
+  --tomato-orange: #e8890c;
+  --tomato-red: #d9381e;
+  --sun: #f4b942;
+  --ink: #2b211b;
+  --ink-soft: #6b5a4d;
+}
+
+* { box-sizing: border-box; }
+
+html, body{
+  margin:0; padding:0; min-height:100%;
+  font-family: 'Nunito', sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 15% 20%, rgba(244,185,66,0.12), transparent 35%),
+    radial-gradient(circle at 85% 80%, rgba(74,124,89,0.12), transparent 40%),
+    #f3e6d0;
+  background-attachment: fixed;
+  display:flex; align-items:center; justify-content:center;
+  padding: 24px 16px;
+}
+
+/* subtle burlap texture overlay */
+body::before{
+  content:"";
+  position:fixed; inset:0;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(61,43,31,0.03) 2px, rgba(61,43,31,0.03) 3px),
+    repeating-linear-gradient(90deg, transparent, transparent 2px, rgba(61,43,31,0.03) 2px, rgba(61,43,31,0.03) 3px);
+  pointer-events:none;
+  z-index:0;
+}
+
+.stage{
+  position:relative;
+  z-index:1;
+  width: min(92vw, 420px);
+}
+
+.card{
+  position:relative;
+  background: var(--paper);
+  border-radius: 18px;
+  padding: 34px 28px 28px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.6),
+    0 24px 60px rgba(61,43,31,0.22),
+    0 8px 18px rgba(61,43,31,0.14);
+  overflow:hidden;
+}
+
+.card::before{
+  content:"";
+  position:absolute; inset:0;
+  border-radius: 18px;
+  border: 2px dashed rgba(107,90,77,0.22);
+  pointer-events:none;
+}
+
+.title{
+  font-family: 'Shrikhand', cursive;
+  font-size: 34px;
+  color: var(--tomato-red);
+  text-align:center;
+  margin: 0 0 4px;
+  line-height:1.1;
+  text-shadow: 2px 2px 0 rgba(217,56,30,0.12);
+}
+
+.subtitle{
+  text-align:center;
+  font-size: 14px;
+  color: var(--ink-soft);
+  margin: 0 0 26px;
+}
+
+.screen{ display:none; flex-direction:column; }
+.screen.active{ display:flex; }
+
+/* ---- Screen 1: Plant ---- */
+.seed-row{
+  display:flex; align-items:center; justify-content:center;
+  gap:14px;
+  margin-bottom: 22px;
+}
+.seed-icon{
+  width:44px; height:44px;
+  fill: var(--wood);
+  opacity:0.85;
+}
+
+label.field-label{
+  display:block;
+  font-weight:800;
+  font-size: 13px;
+  letter-spacing:0.04em;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+  text-transform:uppercase;
+}
+
+#intention-input{
+  width:100%;
+  font-family: 'Nunito', sans-serif;
+  font-weight:700;
+  font-size: 20px;
+  color: var(--ink);
+  background: rgba(255,255,255,0.55);
+  border: 2px solid rgba(107,90,77,0.18);
+  border-radius: 12px;
+  padding: 12px 14px;
+  outline:none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+#intention-input:focus-visible{
+  border-color: var(--leaf);
+  box-shadow: 0 0 0 4px rgba(74,124,89,0.14);
+}
+#intention-input::placeholder{ color: rgba(107,90,77,0.42); }
+
+.durations{
+  display:flex; gap:10px;
+  margin: 18px 0 6px;
+  flex-wrap:wrap;
+}
+
+.chip{
+  flex:1;
+  min-width:56px;
+  font-family: 'Nunito', sans-serif;
+  font-weight:800;
+  font-size: 15px;
+  background: #fff;
+  border: 2px solid rgba(107,90,77,0.15);
+  color: var(--ink-soft);
+  padding: 10px 8px;
+  border-radius: 12px;
+  cursor:pointer;
+  transition: all 0.15s ease;
+}
+.chip:hover{ border-color: var(--leaf); color: var(--leaf); }
+.chip.selected{
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: #fff;
+  box-shadow: 0 4px 0 var(--leaf-dark);
+}
+.chip:focus-visible{ outline: 3px solid var(--sun); outline-offset:2px; }
+
+.start-btn{
+  margin-top: 18px;
+  width:100%;
+  font-family: 'Nunito', sans-serif;
+  font-weight:800;
+  font-size: 17px;
+  letter-spacing:0.02em;
+  background: var(--tomato-red);
+  color: #fff;
+  border:none;
+  border-radius: 14px;
+  padding: 15px;
+  cursor:pointer;
+  box-shadow: 0 6px 0 #a82514;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.start-btn:hover{ filter: brightness(1.05); }
+.start-btn:active{
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #a82514;
+}
+.start-btn:disabled{
+  opacity:0.45;
+  cursor:not-allowed;
+  transform:none;
+  box-shadow: 0 6px 0 #a82514;
+}
+.start-btn:focus-visible{ outline: 3px solid var(--sun); outline-offset:2px; }
+
+/* ---- Screen 2: Growing ---- */
+.grow-screen{ align-items:center; text-align:center; }
+
+.vine-wrap{
+  position:relative;
+  width: 180px; height: 180px;
+  margin: 0 auto 18px;
+}
+
+.tomato-svg{
+  width:100%; height:100%;
+  overflow:visible;
+}
+
+.tomato-body{
+  fill: var(--tomato-green);
+  transition: fill 1s linear;
+}
+.tomato-body.ripe{ fill: var(--tomato-red); }
+.tomato-body.ripening{ fill: var(--tomato-orange); }
+
+.tomato-highlight{
+  fill: rgba(255,255,255,0.35);
+}
+
+.leaf{ fill: var(--leaf); }
+.stem{ fill: var(--leaf-dark); }
+
+.vine-curl{
+  stroke: var(--leaf);
+  stroke-width:4;
+  fill:none;
+  stroke-linecap:round;
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  transition: stroke-dashoffset 1s linear;
+}
+.vine-curl.grown{ stroke-dashoffset: 0; }
+
+.intention-caption{
+  font-weight:700;
+  font-size: 18px;
+  color: var(--ink-soft);
+  margin: 0 0 6px;
+  max-width: 28ch;
+  line-height:1.4;
+}
+
+.digits{
+  font-family: 'Space Mono', monospace;
+  font-size: 56px;
+  font-weight:700;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+  margin-bottom: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track{
+  width:100%; height:10px;
+  background: rgba(107,90,77,0.12);
+  border-radius: 99px;
+  overflow:hidden;
+  margin-bottom: 18px;
+}
+.progress-fill{
+  height:100%; width:0%;
+  background: linear-gradient(90deg, var(--leaf), var(--tomato-orange), var(--tomato-red));
+  border-radius: 99px;
+  transition: width 1s linear;
+}
+
+.stop-early{
+  font-family: 'Nunito', sans-serif;
+  font-weight:700;
+  font-size: 14px;
+  color: var(--ink-soft);
+  background:none; border:none;
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-underline-offset: 3px;
+  cursor:pointer;
+  padding: 8px;
+}
+.stop-early:hover{ color: var(--tomato-red); }
+.stop-early:focus-visible{ outline: 3px solid var(--sun); outline-offset:2px; border-radius:6px; }
+
+/* ---- Screen 3: Harvest ---- */
+.harvest-screen{ align-items:center; text-align:center; }
+
+.harvest-q{
+  font-weight:800;
+  font-size: 20px;
+  line-height:1.4;
+  margin: 0 0 8px;
+  max-width: 28ch;
+}
+.harvest-q .quoted{ color: var(--tomato-red); }
+
+.harvest-prompt{
+  font-size: 14px;
+  color: var(--ink-soft);
+  margin-bottom: 26px;
+}
+
+.harvest-buttons{
+  display:flex; gap:14px; width:100%;
+}
+.harvest-btn{
+  flex:1;
+  font-family: 'Nunito', sans-serif;
+  font-weight:800;
+  font-size: 16px;
+  padding: 16px 8px;
+  border-radius: 14px;
+  cursor:pointer;
+  border:none;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.harvest-btn:hover{ filter: brightness(1.05); }
+.harvest-btn:active{ transform: translateY(3px); }
+.harvest-btn:focus-visible{ outline: 3px solid var(--sun); outline-offset:2px; }
+
+.harvest-btn.yes{
+  background: var(--tomato-red);
+  color: #fff;
+  box-shadow: 0 5px 0 #a82514;
+}
+.harvest-btn.yes:active{ box-shadow: 0 2px 0 #a82514; }
+
+.harvest-btn.no{
+  background: var(--tomato-green);
+  color: var(--ink);
+  box-shadow: 0 5px 0 #7a9a2e;
+}
+.harvest-btn.no:active{ box-shadow: 0 2px 0 #7a9a2e; }
+
+.result-stage{
+  position:absolute;
+  inset:0;
+  z-index: 1;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  background: var(--paper);
+  border-radius: 18px;
+  opacity:0;
+  pointer-events:none;
+  transform: scale(0.96);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  padding: 120px 28px 50px;
+}
+.result-stage.show{
+  opacity:1;
+  pointer-events:auto;
+  transform: scale(1);
+}
+
+.result-icon-wrap{
+  width: 130px; height: 130px;
+  margin-bottom: 14px;
+}
+.result-icon-wrap svg{
+  width: 100%; height: 100%;
+  display: block;
+}
+
+.result-word{
+  font-family: 'Shrikhand', cursive;
+  font-size: 42px;
+  margin-bottom: 18px;
+}
+.result-word.fresh{ color: var(--tomato-red); }
+.result-word.green{ color: var(--leaf-dark); }
+
+.next-btn{
+  font-family: 'Nunito', sans-serif;
+  font-weight:800;
+  font-size: 15px;
+  background: #fff;
+  border: 2px solid rgba(107,90,77,0.2);
+  color: var(--ink-soft);
+  padding: 12px 22px;
+  border-radius: 12px;
+  cursor:pointer;
+  transition: all 0.15s ease;
+}
+.next-btn:hover{ border-color: var(--leaf); color: var(--leaf); }
+.next-btn:focus-visible{ outline: 3px solid var(--sun); outline-offset:2px; }
+
+/* ---- Tally Patch ---- */
+.patch{
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 2px dashed rgba(107,90,77,0.18);
+}
+
+.patch-label{
+  font-weight:800;
+  font-size: 12px;
+  text-transform:uppercase;
+  letter-spacing:0.06em;
+  color: var(--ink-soft);
+  margin: 0 0 10px;
+  text-align:center;
+}
+
+.patch-bed{
+  display:flex; flex-wrap:wrap;
+  gap: 8px;
+  justify-content:center;
+  min-height: 42px;
+}
+
+.patch-item{
+  width: 34px; height: 34px;
+  animation: popIn 0.45s cubic-bezier(.2,1.6,.4,1) both;
+}
+
+@keyframes popIn{
+  0%{ opacity:0; transform: scale(0) rotate(-10deg); }
+  70%{ transform: scale(1.15) rotate(4deg); }
+  100%{ opacity:1; transform: scale(1) rotate(0deg); }
+}
+
+.empty-patch{
+  font-size: 13px;
+  color: rgba(107,90,77,0.5);
+  text-align:center;
+  width:100%;
+  padding: 8px 0;
+}
+
+/* ---- utility ---- */
+.visually-hidden{
+  position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media (max-width: 400px){
+  .digits{ font-size:46px; }
+  .title{ font-size:30px; }
+  .card{ padding: 28px 20px 22px; }
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="card">
+    <h1 class="title">Tomato Patch</h1>
+    <p class="subtitle">Plant an intention. Let it ripen.</p>
+
+    <!-- Screen 1: Plant -->
+    <div class="screen active" id="screen-plant">
+      <div class="seed-row" aria-hidden="true">
+        <svg class="seed-icon" viewBox="0 0 100 100"><path d="M50 10 C30 35 30 70 50 95 C70 70 70 35 50 10 Z"/></svg>
+        <svg class="seed-icon" viewBox="0 0 100 100" style="transform:rotate(15deg)"><path d="M50 10 C30 35 30 70 50 95 C70 70 70 35 50 10 Z"/></svg>
+        <svg class="seed-icon" viewBox="0 0 100 100" style="transform:rotate(-10deg)"><path d="M50 10 C30 35 30 70 50 95 C70 70 70 35 50 10 Z"/></svg>
+      </div>
+
+      <label class="field-label" for="intention-input">What are you growing?</label>
+      <input id="intention-input" type="text" maxlength="80" placeholder="finish the invoice draft" autocomplete="off">
+
+      <div class="durations" id="durations" role="group" aria-label="Duration">
+        <button class="chip" data-min="15">15m</button>
+        <button class="chip selected" data-min="25">25m</button>
+        <button class="chip" data-min="45">45m</button>
+        <button class="chip" data-min="60">60m</button>
+      </div>
+
+      <button class="start-btn" id="start-btn" disabled>Plant Seed</button>
+    </div>
+
+    <!-- Screen 2: Growing -->
+    <div class="screen grow-screen" id="screen-grow">
+      <p class="intention-caption" id="grow-caption"></p>
+
+      <div class="vine-wrap">
+        <svg class="tomato-svg" viewBox="0 0 200 200" aria-hidden="true">
+          <path class="vine-curl" id="vine-curl" d="M100 10 C 60 30, 40 70, 70 100 S 140 130, 120 170"/>
+          <g transform="translate(60, 75)">
+            <path class="leaf" d="M40 10 Q 5 30 0 55 Q 35 50 40 10 Z"/>
+            <path class="leaf" d="M40 10 Q 75 30 80 55 Q 45 50 40 10 Z"/>
+            <path class="stem" d="M35 25 Q 40 5 40 0 Q 45 5 50 25 L 42 30 Z"/>
+            <path class="tomato-body" id="tomato-body" d="M10 45 C 10 20, 35 15, 42 28 C 50 15, 75 20, 75 45 C 75 78, 55 88, 42 88 C 30 88, 10 78, 10 45 Z"/>
+            <ellipse class="tomato-highlight" cx="28" cy="42" rx="10" ry="16" transform="rotate(-15 28 42)"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="digits" id="digits">25:00</div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <button class="stop-early" id="stop-early">pull up early</button>
+    </div>
+
+    <!-- Screen 3: Harvest -->
+    <div class="screen harvest-screen" id="screen-harvest">
+      <p class="harvest-q">Did you <span class="quoted" id="harvest-caption">that thing</span>?</p>
+      <p class="harvest-prompt">Harvest it fresh, or mark it not ripe yet.</p>
+
+      <div class="harvest-buttons">
+        <button class="harvest-btn yes" id="btn-yes">Harvest</button>
+        <button class="harvest-btn no" id="btn-no">Not ripe</button>
+      </div>
+
+      <div class="result-stage" id="result-stage">
+        <div class="result-icon-wrap" id="result-icon"></div>
+        <p class="result-word" id="result-word"></p>
+        <button class="next-btn" id="next-btn">Plant another</button>
+      </div>
+    </div>
+
+    <!-- Tally Patch -->
+    <div class="patch" id="patch">
+      <p class="patch-label">Your patch</p>
+      <div class="patch-bed" id="patch-bed">
+        <span class="empty-patch">No tomatoes yet — plant your first seed.</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  const screens = {
+    plant: document.getElementById('screen-plant'),
+    grow: document.getElementById('screen-grow'),
+    harvest: document.getElementById('screen-harvest'),
+  };
+  const input = document.getElementById('intention-input');
+  const startBtn = document.getElementById('start-btn');
+  const durations = document.getElementById('durations');
+  const growCaption = document.getElementById('grow-caption');
+  const digitsEl = document.getElementById('digits');
+  const progressFill = document.getElementById('progress-fill');
+  const tomatoBody = document.getElementById('tomato-body');
+  const vineCurl = document.getElementById('vine-curl');
+  const stopEarly = document.getElementById('stop-early');
+  const harvestCaption = document.getElementById('harvest-caption');
+  const btnYes = document.getElementById('btn-yes');
+  const btnNo = document.getElementById('btn-no');
+  const nextBtn = document.getElementById('next-btn');
+  const resultStage = document.getElementById('result-stage');
+  const resultIcon = document.getElementById('result-icon');
+  const resultWord = document.getElementById('result-word');
+
+  const patchBed = document.getElementById('patch-bed');
+
+  let selectedMinutes = 25;
+  let intentionText = '';
+  let totalSeconds = 0;
+  let remainingSeconds = 0;
+  let intervalId = null;
+  let tally = { yes: 0, no: 0 };
+  let audioCtx = null;
+
+  const tomatoSvg = `<path fill="#d9381e" d="M20 50 C 20 20, 50 15, 60 32 C 70 15, 100 20, 100 50 C 100 92, 75 105, 60 105 C 45 105, 20 92, 20 50 Z"/><ellipse fill="rgba(255,255,255,0.35)" cx="42" cy="48" rx="14" ry="22" transform="rotate(-12 42 48)"/><path fill="#4a7c59" d="M50 25 Q 55 5 60 0 Q 65 5 70 25 L 60 32 Z"/>`;
+
+  const greenTomatoSvg = `<path fill="#9ebd3e" d="M20 50 C 20 20, 50 15, 60 32 C 70 15, 100 20, 100 50 C 100 92, 75 105, 60 105 C 45 105, 20 92, 20 50 Z"/><ellipse fill="rgba(255,255,255,0.35)" cx="42" cy="48" rx="14" ry="22" transform="rotate(-12 42 48)"/><path fill="#365e42" d="M50 25 Q 55 5 60 0 Q 65 5 70 25 L 60 32 Z"/>`;
+
+  function showScreen(name){
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  function ensureAudio(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function tone(ctx, freq, startTime, duration, type, gainPeak){
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, startTime);
+    gain.gain.setValueAtTime(0, startTime);
+    gain.gain.linearRampToValueAtTime(gainPeak || 0.18, startTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(startTime);
+    osc.stop(startTime + duration + 0.05);
+  }
+
+  function playChime(){
+    const ctx = ensureAudio();
+    const now = ctx.currentTime;
+    tone(ctx, 523.25, now, 0.25, 'triangle', 0.2);
+    tone(ctx, 659.25, now + 0.1, 0.25, 'triangle', 0.18);
+    tone(ctx, 784.0, now + 0.2, 0.45, 'triangle', 0.16);
+    tone(ctx, 1046.5, now + 0.35, 0.55, 'triangle', 0.12);
+  }
+
+  function playNotReady(){
+    const ctx = ensureAudio();
+    const now = ctx.currentTime;
+    // soft "not ready yet" bloop
+    tone(ctx, 349.23, now, 0.18, 'sine', 0.12);
+    tone(ctx, 293.66, now + 0.12, 0.22, 'sine', 0.1);
+  }
+
+  function playBell(){
+    const ctx = ensureAudio();
+    const now = ctx.currentTime;
+    tone(ctx, 880, now, 0.6, 'sine', 0.14);
+    tone(ctx, 1320, now + 0.05, 0.6, 'sine', 0.08);
+    tone(ctx, 1760, now + 0.1, 0.55, 'sine', 0.05);
+  }
+
+  durations.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    durations.querySelectorAll('.chip').forEach(c => c.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedMinutes = parseInt(btn.dataset.min, 10);
+  });
+
+  function updateStartState(){
+    startBtn.disabled = input.value.trim().length === 0;
+  }
+  input.addEventListener('input', updateStartState);
+
+  function formatTime(sec){
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = Math.floor(sec % 60).toString().padStart(2, '0');
+    return m + ':' + s;
+  }
+
+  function ripeness(pct){
+    tomatoBody.classList.remove('ripe','ripening');
+    vineCurl.classList.remove('grown');
+    if (pct >= 0.85){
+      tomatoBody.classList.add('ripe');
+      vineCurl.classList.add('grown');
+    } else if (pct >= 0.45){
+      tomatoBody.classList.add('ripening');
+    }
+  }
+
+  function startSession(){
+    ensureAudio();
+    intentionText = input.value.trim();
+    if (!intentionText) return;
+    totalSeconds = selectedMinutes * 60;
+    remainingSeconds = totalSeconds;
+    growCaption.textContent = intentionText;
+    digitsEl.textContent = formatTime(remainingSeconds);
+    progressFill.style.width = '0%';
+    ripeness(0);
+    showScreen('grow');
+    intervalId = setInterval(tick, 1000);
+  }
+
+  function tick(){
+    remainingSeconds -= 1;
+    digitsEl.textContent = formatTime(Math.max(remainingSeconds, 0));
+    const pct = 1 - remainingSeconds / totalSeconds;
+    progressFill.style.width = Math.min(pct * 100, 100) + '%';
+    ripeness(pct);
+    if (remainingSeconds <= 0){
+      clearInterval(intervalId);
+      timeUp();
+    }
+  }
+
+  function timeUp(){
+    playBell();
+    tomatoBody.classList.add('ripe');
+    vineCurl.classList.add('grown');
+    goToHarvest();
+  }
+
+  stopEarly.addEventListener('click', () => {
+    clearInterval(intervalId);
+    goToHarvest();
+  });
+
+  function goToHarvest(){
+    harvestCaption.textContent = intentionText;
+    resultStage.classList.remove('show');
+    btnYes.disabled = false;
+    btnNo.disabled = false;
+    showScreen('harvest');
+  }
+
+  function respond(didIt){
+    btnYes.disabled = true;
+    btnNo.disabled = true;
+    resultIcon.innerHTML = didIt
+      ? `<svg viewBox="0 0 120 120" aria-hidden="true">${tomatoSvg}</svg>`
+      : `<svg viewBox="0 0 120 120" aria-hidden="true">${greenTomatoSvg}</svg>`;
+    resultWord.textContent = didIt ? 'Fresh!' : 'Not ripe yet!';
+    resultWord.className = 'result-word ' + (didIt ? 'fresh' : 'green');
+    resultStage.classList.add('show');
+    if (didIt){ tally.yes++; playChime(); }
+    else { tally.no++; playNotReady(); }
+    renderPatch();
+  }
+
+  btnYes.addEventListener('click', () => respond(true));
+  btnNo.addEventListener('click', () => respond(false));
+
+  function renderPatch(){
+    if (tally.yes === 0 && tally.no === 0){
+      patchBed.innerHTML = '<span class="empty-patch">No tomatoes yet — plant your first seed.</span>';
+      return;
+    }
+    let html = '';
+    for (let i = 0; i < tally.yes; i++){
+      html += `<svg class="patch-item" viewBox="0 0 120 120" aria-hidden="true">${tomatoSvg}</svg>`;
+    }
+    for (let i = 0; i < tally.no; i++){
+      html += `<svg class="patch-item" viewBox="0 0 120 120" aria-hidden="true">${greenTomatoSvg}</svg>`;
+    }
+    patchBed.innerHTML = html;
+  }
+
+  nextBtn.addEventListener('click', () => {
+    input.value = '';
+    updateStartState();
+    input.focus();
+    showScreen('plant');
+  });
+
+  startBtn.addEventListener('click', startSession);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !startBtn.disabled) startSession();
+  });
+
+  updateStartState();
+})();
+</script>
+</body>
+</html>
